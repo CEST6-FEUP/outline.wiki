@@ -2,6 +2,9 @@
 
 In this page we cover the process and reasons behind selecting **Outline** as the open-source project for contribution. We evaluated multiple repositories based on their activity, relevance to web technologies, and opportunities for meaningful contributions.
 
+![image](https://github.com/user-attachments/assets/3ea9dd09-ba10-412f-91f0-4386feaa9b9f)
+
+
 ### Why Outline?
 
 **Outline** is a popular open-source knowledge base used by many teams to manage internal documentation. Some of its key stats are:
@@ -21,6 +24,7 @@ In this page we cover the process and reasons behind selecting **Outline** as th
 
 Maintainers have a solid system for reviewing PRs and issues, with active discussions in GitHub Discussions. The official documentation provides a comprehensive guide for setting up the development environment, running the project locally, and getting started with contributions.
 
+![Alt](https://repobeats.axiom.co/api/embed/ff2e4e6918afff1acf9deb72d1ba6b071d586178.svg "Repobeats analytics image")
 ### Technologies used
 
 **Outline** is built primarily with **React** and **Node.js**, leveraging **TypeScript** for type safety. It employs **MobX** for state management, **Styled Components** for styling, **Sequelize** and **PostgreSQL** for database interactions, **Docker** for containerization, and **Jest** for testing.
