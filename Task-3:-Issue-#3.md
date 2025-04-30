@@ -1,7 +1,7 @@
-Issue : [#8778](https://github.com/outline/outline/issues/8778) — Per-Collection Commenting Control
-Project: [outline/outline](https://github.com/outline/outline)
-Fix PR: [#9104 – Enable Commenting configuration per collection](https://github.com/outline/outline/pull/9104)
-Authors: Mahmoud Ali, Tesnime Sebei
+> Issue : [#8778](https://github.com/outline/outline/issues/8778) — Per-Collection Commenting Control
+> Project: [outline/outline](https://github.com/outline/outline)
+> Fix PR: [#9104 – Enable Commenting configuration per collection](https://github.com/outline/outline/pull/9104)
+> Authors: Mahmoud Ali, Tesnime Sebei
 
 
 # 1 · Motivation and Context
