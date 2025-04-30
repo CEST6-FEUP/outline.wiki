@@ -106,19 +106,13 @@ sequenceDiagram
     HC-->>IP: return full list with isActive flags
     IP-->>U: render cards for each integration
 
-    %% User installs an integration
-    U->>IP: click Install on Slack card
-    IP->>API: POST /api/integration.install { service: "slack" }
-    API-->>IP: 200 OK
-    IP-->>U: update Slack card to “Installed”
-
-    %% User configures an installed integration
-    U->>IP: click Configure on Slack card
+    %% User clicks “Install” or “Configure” on Slack card
+    U->>IP: click Install/Configure on Slack card
     IP->>R: navigate("/settings/integrations/slack")
-    R->>PSC: mount PluginSpecificComponent
+    R->>PSC: mount PluginSpecificComponent for “slack”
     PSC->>API: POST /api/integration.list { service: "slack" }
-    API-->>PSC: return [{ …Slack config… }]
-    PSC-->>U: render Slack configuration form
+    API-->>PSC: return []  or  [{ …Slack config… }]
+    PSC-->>U: render installation form  or  configuration form
 ```
 
 
