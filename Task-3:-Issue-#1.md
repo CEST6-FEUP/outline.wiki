@@ -265,10 +265,59 @@ The key changes for this issue were made to the following files:
 +   margin-top: 20px;
 +   width: "100%";
 + `;
+```
+
+4. `app/components/Sidebar/Settings.tsx`: Added the logic to filter active integrations only in the settings sidebar. 
+
+```diff
+- const configs = useSettingsConfig();
++ let configs = useSettingsConfig();
+
++ // Only show installed integrations, keep "All Integrations" link
++ configs = configs.filter((item) =>
++   item.group === t("Integrations") ? item.isActive : true
++ );
+
+  const groupedConfig = groupBy(configs, "group");
+```
+
+5. `app/utils/PluginManager.ts`: Updated the `PluginValueMap` type at the level of the `PluginManager` to include the description field. 
+
+```diff
+ export type PluginValueMap = {
+ ...
+   component: React.ComponentType<any>;
+   icon: React.FC<IconProps>;
+   enabled?: (team: Team, user: User) => boolean;
++  /** The description that will show on the plugins card. */
++  description?: string;
+ };
 
 ```
 
+6. plugins/*/client/index.tsx (e.g. plugins/slack/client/index.tsx): We added a new description property to each plugin. Below is the snippet from the Slack integration, a simmilar change was applied to every other plugin:
 
+```diff 
+   group: "Integrations",
+   icon: Icon,
+   component: React.lazy(() => import("./Settings")),
++  description:
++   "Surface and search your knowledge base directly in Slack, get /outline search, rich link previews, and automatic notifications on new 
++  or updated docs to keep conversations informed without switching apps.",
+   enabled: (_, user) =>
+     UserRole.Member, UserRole.Admin].includes(user.role),
+   },
+```
+
+7. `shared/i18n/locales/en_US/translation.json`: Added new localization keys for the Integrations feature.
+
+```diff
++ "Integrations": "Integrations",
++ "Install integration…": "Install integration…",
++ "Enable and configure your favorite third-party integrations with Outline.": "Enable and configure your favorite third-party integrations with Outline."
+```
+
+> See the full diff: https://github.com/outline/outline/pull/9050/files
 ## Submit the fix
 The fix was submitted under this PR: https://github.com/outline/outline/pull/9050
 
