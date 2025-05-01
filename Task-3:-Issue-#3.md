@@ -122,9 +122,13 @@ The flowchart captures the order of checks the code makes every time it needs a 
 3. If both are NULL, default to enabled for backward compatibility.
 
 # 5 · Fix source code - Implementation Highlights
+
+> Below is the highlights of the implementation steps and files changed. **Please refer to PR [#9104](https://github.com/outline/outline/pull/9104) for the full version of the diffs**
+
+
 ### Step 1 · Database migration
 Creates storage for the override.
-```diff
+```
 # server/migrations/20250429130521-add-collection-commenting.js
  await queryInterface.addColumn("collections", "commenting", {
    type: Sequelize.BOOLEAN,
@@ -134,7 +138,7 @@ Creates storage for the override.
 ```
 ### Step 2 · Server model
 Adds the column to the Sequelize model.
-```diff
+```
 # server/models/Collection.ts
  /** Allows the configuration of commenting per collection. */
  @AllowNull(true)
@@ -144,12 +148,12 @@ Adds the column to the Sequelize model.
 ```
 ### Step 3 · API validation (Zod)
 Lets clients send the field on create / update.
-```diff
+```
 # server/routes/api/collections/schema.ts
 +commenting: z.boolean().nullish(),
 ```
 ### Step 4 · API routes (create + update)
-```diff
+```
 # server/routes/api/collections/collections.ts
  const {
    ...,
@@ -164,7 +168,7 @@ Lets clients send the field on create / update.
 
 ### Step 5 · Presenter
 Exposes the value to the frontend
-```diff
+```
 # server/presenters/collection.ts
  permission: collection.permission,
 +commenting: collection.commenting,
@@ -172,13 +176,13 @@ Exposes the value to the frontend
 ```
 ### Step 6 · Shared & client types
 Keeps TypeScript aware of the new field.
-```diff
+```
 # app/models/Collection.ts
  commenting?: boolean | null;  // observable in the client model
 ```
 ### Step 7 · MobX helper
 Centralises the precedence rule.
-```diff
+```
 # app/stores/CollectionsStore.ts
  canComment(collectionId?: string): boolean {
    const teamDefault = !!this.rootStore.auth.team?.getPreference(
@@ -193,7 +197,7 @@ Centralises the precedence rule.
 ```
 ### Step 8 · Settings UI (CollectionForm)
 Adds the tri-state switch.
-```diff
+```
 # app/components/Collection/CollectionForm.tsx
 +commenting: collection?.commenting ?? null,
  ...
@@ -213,28 +217,31 @@ Adds the tri-state switch.
 ```
 ### Step 9 · Consumers (runtime checks)
 AuthenticatedLayout — sidebar visibility
-```diff
+```
 - team.getPreference(TeamPreference.Commenting)
 + collections.canComment(ui.activeCollectionId ?? undefined)
 ```
 DocumentMeta — “Comment” link
-```diff
+```
 -{team.getPreference(TeamPreference.Commenting) && can.comment && (
 +{collections.canComment(document.collectionId) && can.comment && (
 ```
 openDocumentComments action — command palette entry
-```diff
+```
 - can.comment && teamPref
 + can.comment && collections.canComment(activeCollectionId)
 ```
 ### Step 10 · i18n strings
-```diff
+```
 # shared/i18n/en_US/translation.json
 +"Commenting": "Commenting",
 +"Enable or disable comments for this collection.": "Enable or disable comments for this collection.",
 ```
 
-**Full diff is available in PR [#9104](https://github.com/outline/outline/pull/9104).**
+
 
 # 6 . Submit the fix
 These updates were submitted under this PR: [#9104 – Enable Commenting configuration per collection](https://github.com/outline/outline/pull/9104)
+
+***
+> 
