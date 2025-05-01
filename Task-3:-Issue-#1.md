@@ -115,7 +115,74 @@ sequenceDiagram
 
 
 ## Fix Source Code 
+The key changes for this issue were made to the following files:
+1. `app/hooks/useSettingsConfig.ts`: Updated the `ConfigItem` type to include `description` and `isActive`, added logic to fetch active integrations and filter the sidebar accordingly, and injected an **“All Integrations”** entry into the configuration items.
 
+```diff
+   ImportIcon,
+   ShapesIcon,
+   Icon,
++  PlusIcon,
+  } from "outline-icons";
++ import { Integrations } from "~/scenes/Settings/Integrations";
++ import useStores from "./useStores";
+...
+ export type ConfigItem = {
+   name: string;
+   path: string;
+   icon: React.FC<ComponentProps<typeof Icon>>;
+   component: React.ComponentType;
++  description?: string;
+   enabled: boolean;
+   group: string;
++  isActive?: boolean;
+ };
+
+ const useSettingsConfig = () => {
++  const { integrations } = useStores();
+
++  React.useEffect(() => {
++    void integrations.fetchAll();
++  }, [integrations]);
+
+   const config = useComputed(() => {
+     const items: ConfigItem[] = [
++      {
++        name: t("Install integration…"),
++        path: integrationSettingsPath("all"),
++        component: Integrations,
++        enabled: true,
++        group: t("Integrations"),
++        icon: PlusIcon,
++        isActive: true,
++      },
+       // …existing items…
+     ];
+
+     // Plugins
+     PluginManager.getHooks(Hook.Settings).forEach((plugin) => {
+       const insertIndex = /* … */;
+       items.splice(insertIndex, 0, {
+         name: t(plugin.name),
+         path: /* … */,
+         component: plugin.value.component,
++        description: plugin.value.description,
+         enabled: /* … */,
++        isActive: integrations.orderedData.some(
++         (integration) =>
++           integration.service.toLowerCase() === plugin.name.toLowerCase()
++         ),
+         icon: plugin.value.icon,
+       } as ConfigItem);
+     });
+
+     return items;
+   }, [/* deps */]);
+   return config.filter((item) => item.enabled);
+ };
+
+ export default useSettingsConfig;
+```
 
 ## Submit the fix
 The fix was submitted under this PR: https://github.com/outline/outline/pull/9050
