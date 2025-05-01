@@ -184,6 +184,46 @@ The key changes for this issue were made to the following files:
  export default useSettingsConfig;
 ```
 
+2. `app/components/IntegrationCard.tsx`: The integration Card component which includes the integrations' icon, name, brief description, status, and an Install/Configure button. 
+
+```diff
++ import { ConfigItem } from "~/hooks/useSettingsConfig";
+...
++ type Props = {
++  integration: ConfigItem;
++ };
+
++ function IntegrationCard({ integration }: { integration: ConfigItem }) {
++   const { t } = useTranslation();
++   return (
++     <Card>
++       <Flex justify="space-between" align="center">
++         <Flex align="center" gap={8}>
++           <integration.icon size={48} />
++           <Flex column gap={4}>
++             <Name>{integration.name}</Name>
++             {integration.isActive && <Status>{t("Connected")}</Status>}
++           </Flex>
++         </Flex>
++       </Flex>
++
++       <Description>{integration.description}</Description>
++
++       <Footer>
++         <Button as={Link} to={integration.path} neutral>
++           {integration.isActive ? t("Configure") : t("Install")}
++         </Button>
++       </Footer>
++     </Card>
++   );
++ }
++ export default IntegrationCard;
+
++ // styled components definitions here 
++ ... 
+
+```
+
 ## Submit the fix
 The fix was submitted under this PR: https://github.com/outline/outline/pull/9050
 
