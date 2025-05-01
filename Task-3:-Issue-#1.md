@@ -184,7 +184,7 @@ The key changes for this issue were made to the following files:
  export default useSettingsConfig;
 ```
 
-2. `app/components/IntegrationCard.tsx`: The integration Card component which includes the integrations' icon, name, brief description, status, and an Install/Configure button. 
+2. `app/components/IntegrationCard.tsx`: The **new** integration Card component which includes the integrations' icon, name, brief description, status, and an Install/Configure button. 
 
 ```diff
 + import { ConfigItem } from "~/hooks/useSettingsConfig";
@@ -223,6 +223,51 @@ The key changes for this issue were made to the following files:
 + ... 
 
 ```
+
+3. `app/scenes/Settings/Integrations.tsx`: The **new** Integrations page, it consumes `useSettingsConfig` and renders a responsive grid of integration cards.
+
+```diff
++ // app/scenes/Settings/Integrations.tsx
++ import * as React from "react";
+...
+
++ export function Integrations() {
++   const { t } = useTranslation();
++   let items = useSettingsConfig();
++ 
++   items = items.filter(
++     (item) =>
++       item.group === "Integrations" &&
++       item.enabled &&
++       item.path !== integrationSettingsPath("all")
++   );
++ 
++   return (
++     <Scene title={t("Integrations")}>
++       <Heading>{t("Integrations")}</Heading>
++       <Text type="secondary">
++         <Trans>
++           Enable and configure your favorite third-party integrations with
++           Outline.
++         </Trans>
++       </Text>
++ 
++       <CardsFlex gap={30} wrap>
++         {items.map((item) => (
++           <IntegrationCard key={item.path} integration={item} />
++         ))}
++       </CardsFlex>
++     </Scene>
++   );
++ }
++ 
++ const CardsFlex = styled(Flex)`
++   margin-top: 20px;
++   width: "100%";
++ `;
+
+```
+
 
 ## Submit the fix
 The fix was submitted under this PR: https://github.com/outline/outline/pull/9050
