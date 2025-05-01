@@ -43,7 +43,7 @@ To describe the different behaviors from before and after the fix we will be usi
 
 ```mermaid
 sequenceDiagram
-    participant U as User
+    participant B as Browser
     participant R as Router
     participant SS as SettingsSidebar
     participant HC as useSettingsConfig
@@ -51,24 +51,24 @@ sequenceDiagram
     participant IPC as PluginSpecificComponent
     participant API as IntegrationAPI
 
-    %% User opens Settings
-    U->>R: navigate("/settings")
+    %% Browser opens Settings
+    B->>R: navigate("/settings")
     R->>SS: mount SettingsSidebar
     SS->>HC: useSettingsConfig()
     HC->>PM: PluginManager.getHooks(Hook.Settings)
     PM-->>HC: return all integration definitions
     HC-->>SS: return config items (includes every integration)
-    SS-->>U: render sidebar links for all integrations
+    SS-->>B: render sidebar links for all integrations
 
-    %% User clicks the “Slack” link
-    U->>SS: click sidebar link “Slack”
+    %% Browser clicks the “Slack” link
+    B->>SS: click sidebar link “Slack”
     SS->>R: navigate("/settings/integrations/slack")
     R->>IPC: mount PluginSpecificComponent for “slack”
 
     %% Fetch installation status on demand
     IPC->>API: POST /api/integration.list { service: "slack" }
-    API-->>IPC: return []  or  [ { service: "slack", … } ]
-    IPC-->>U: render Installation/configuration form based on the api response
+    API-->>IPC: return [] or [ { data: { service: "slack", … }} ]
+    IPC-->>B: render Installation/configuration form based on the api response
 ```
 
 
@@ -76,7 +76,7 @@ sequenceDiagram
 ### After the fix: 
 ```mermaid
 sequenceDiagram
-    participant U as User
+    participant B as Browser
     participant R as Router
     participant SS as SettingsSidebar
     participant HC as useSettingsConfig
@@ -85,8 +85,8 @@ sequenceDiagram
     participant IP as IntegrationsPage
     participant PSC as PluginSpecificComponent
 
-    %% User opens Settings
-    U->>R: navigate("/settings")
+    %% Browser opens Settings
+    B->>R: navigate("/settings")
     R->>SS: mount SettingsSidebar
     SS->>HC: useSettingsConfig()
     HC->>PM: PluginManager.getHooks(Hook.Settings)
@@ -94,25 +94,23 @@ sequenceDiagram
     API-->>HC: return active integrations for this team
     PM-->>HC: return all integration definitions
     HC-->>SS: return config items (only installed integrations + “All Integrations”)
-    SS-->>U: render filtered sidebar links
+    SS-->>B: render filtered sidebar links
 
-    %% User clicks “All Integrations”
-    U->>SS: click “All Integrations”
+    %% Browser clicks “All Integrations”
+    B->>SS: click “All Integrations”
     SS->>R: navigate("/settings/integrations")
     R->>IP: mount IntegrationsPage
     IP->>HC: useSettingsConfig()
-    HC->>PM: getHooks(Hook.Settings)
-    HC->>API: GET /api/integration.list
     HC-->>IP: return full list with isActive flags
-    IP-->>U: render cards for each integration
+    IP-->>B: render cards for each integration
 
-    %% User clicks “Install” or “Configure” on Slack card
-    U->>IP: click Install/Configure on Slack card
+    %% Browser clicks “Install” or “Configure” on Slack card
+    B->>IP: click Install/Configure on Slack card
     IP->>R: navigate("/settings/integrations/slack")
     R->>PSC: mount PluginSpecificComponent for “slack”
     PSC->>API: POST /api/integration.list { service: "slack" }
-    API-->>PSC: return []  or  [{ …Slack config… }]
-    PSC-->>U: render installation form  or  configuration form
+    API-->>PSC: return [] or [ { data: { service: "slack", … }} ]
+    PSC-->>B: render installation form  or  configuration form
 ```
 
 
