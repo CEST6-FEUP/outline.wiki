@@ -13,7 +13,7 @@ From a software-evolution standpoint, the change introduces a scoped feature tog
 
 
 
-# 2 · Functional Requirements
+# 2 · Requirements
 
 ### User story
 
@@ -48,17 +48,46 @@ Workspace-wide setting to enable or disable commenting:
 
 Total lines changed: 310.
 
-# 4 · Design Artefacts
-## 4.1 Class Diagram
+# 4 · Design of the fix
+## 4.1 Class Diagram — Data model snapshot
 ```mermaid
 classDiagram
-  class Team { +getPreference() }
-  class Collection { +commenting:Boolean~?~ }
-  class CollectionsStore { +canComment(id?):Boolean }
-  Team "1" --> "0..*" Collection
-  CollectionsStore --> Collection
+    %%  ── Core Tables with only fields relevant to commenting logic ──
+    class teams {
+        +id : UUID PK
+        +preferences : JSONB   /* stores TeamPreference.Commenting */
+    }
+
+    class collections {
+        +id : UUID PK
+        +team_id : UUID FK → teams.id
+        +name : text
+        +commenting : boolean?  /* NEW override column */
+    }
+
+    class documents {
+        +id : UUID PK
+        +collection_id : UUID FK → collections.id
+    }
+
+    %%  ── Application helper (no DB columns) ──
+    class CollectionsStore {
+        +canComment(collectionId?) : boolean
+        <<service>>
+    }
+
+    %%  ── Relationships ──
+    teams "1" --> "0..*" collections : team_id
+    collections "1" --> "0..*" documents : collection_id
+    CollectionsStore --> collections : queries
 ```
-## 4.2 Sequence (Page-Render Path)
+This diagram zooms in on the pieces of the schema that affect comments visibility.
+
+- `collections.commenting` (nullable BOOLEAN) is the new override we added. if that column is `NULL`, the code falls back to `teams.preferences` (where the workspace setting is stored).
+- `documents` just links each doc to its collection via `collectionId`.
+- On the client side, `CollectionsStore.canComment()` reads these values and hides the rest of the table details so the UI can ask one straightforward question.
+
+## 4.2 Sequence Diagram - (Page-Render Path)
 
 ```mermaid
 sequenceDiagram
@@ -70,8 +99,15 @@ sequenceDiagram
   CollectionsStore-->>ReactApp: true/false
   ReactApp-->>Browser: Render comments UI conditionally
 ```
+Opening a document triggers a short dialogue:
 
-## 4.3 State Diagram
+1. The browser loads the page.
+2. React calls canComment(collectionId).
+3. The store returns true/false after running the override rule.
+4. React shows or hides the comment UI.
+No database round-trip happens here; the presenter already sent the needed flag with the collection payload.
+
+## 4.3 State Diagram — Override rule in one glance
 ```mermaid
 flowchart LR
     A["Request to show comments"] --> B{Collection commenting null?}
@@ -80,27 +116,125 @@ flowchart LR
     D -- "No" --> E["Use workspace value (true / false)"]
     D -- "Yes" --> F["Fallback → true"]
 ```
+The flowchart captures the order of checks the code makes every time it needs a comment flag:
+1. Collection override present? → use it.
+2. Otherwise, workspace preference present? → use that.
+3. If both are NULL, default to enabled for backward compatibility.
 
-# 5 · Implementation Highlights
+# 5 · Fix source code - Implementation Highlights
+### Step 1 · Database migration
+Creates storage for the override.
 ```diff
-// Migration
-qi.addColumn('collections','commenting',
-+  { type: Sequelize.BOOLEAN, allowNull: true, defaultValue: null });
-
-// Model
-+@AllowNull(true)
-+@Default(null)
-+@Column(DataType.BOOLEAN)
-+commenting!: boolean | null;
-
-// Store helper
-canComment(id?: string | null): boolean {
-  const workspace = !!this.rootStore.auth.team?.getPreference(TeamPreference.Commenting);
-  if (id) {
-    const c = this.data.get(id);
-    if (c?.commenting != null) return c.commenting;
-  }
-  return workspace;
-}
+# server/migrations/20250429130521-add-collection-commenting.js
+ await queryInterface.addColumn("collections", "commenting", {
+   type: Sequelize.BOOLEAN,
+   allowNull: true,
+   defaultValue: null,          // ← nullable means “inherit workspace”
+ });
 ```
-**Full diff is available in PR #9104.**
+### Step 2 · Server model
+Adds the column to the Sequelize model.
+```diff
+# server/models/Collection.ts
+ /** Allows the configuration of commenting per collection. */
+ @AllowNull(true)
+ @Default(null)
+ @Column(DataType.BOOLEAN)
+ commenting: boolean | null;    // ← now part of the domain object
+```
+### Step 3 · API validation (Zod)
+Lets clients send the field on create / update.
+```diff
+# server/routes/api/collections/schema.ts
++commenting: z.boolean().nullish(),
+```
+### Step 4 · API routes (create + update)
+```diff
+# server/routes/api/collections/collections.ts
+ const {
+   ...,
+   sharing,
++  commenting,                 // ← extracted from body
+ } = ctx.input.body;
+ ...
+ if (commenting !== undefined) {
+   collection.commenting = commenting;   // ← save override
+ }
+```
+
+### Step 5 · Presenter
+Exposes the value to the frontend
+```diff
+# server/presenters/collection.ts
+ permission: collection.permission,
++commenting: collection.commenting,
+ sharing: collection.sharing,
+```
+### Step 6 · Shared & client types
+Keeps TypeScript aware of the new field.
+```diff
+# app/models/Collection.ts
+ commenting?: boolean | null;  // observable in the client model
+```
+### Step 7 · MobX helper
+Centralises the precedence rule.
+```diff
+# app/stores/CollectionsStore.ts
+ canComment(collectionId?: string): boolean {
+   const teamDefault = !!this.rootStore.auth.team?.getPreference(
+     TeamPreference.Commenting
+   );
+   if (collectionId) {
+     const col = this.data.get(collectionId);
+     if (col?.commenting != null) return col.commenting;  // ← override wins
+   }
+   return teamDefault ?? true;  // final fallback
+ }
+```
+### Step 8 · Settings UI (CollectionForm)
+Adds the tri-state switch.
+```diff
+# app/components/Collection/CollectionForm.tsx
++commenting: collection?.commenting ?? null,
+ ...
+ <Controller
+   name="commenting"
+   render={({ field }) => (
+     <Switch
+       checked={
+         field.value === null
+           ? team.getPreference(TeamPreference.Commenting) // ← inherit
+           : field.value
+       }
+       onChange={(e) => field.onChange(e.currentTarget.checked)}
+     />
+   )}
+ />
+```
+### Step 9 · Consumers (runtime checks)
+AuthenticatedLayout — sidebar visibility
+```diff
+- team.getPreference(TeamPreference.Commenting)
++ collections.canComment(ui.activeCollectionId ?? undefined)
+```
+DocumentMeta — “Comment” link
+```diff
+-{team.getPreference(TeamPreference.Commenting) && can.comment && (
++{collections.canComment(document.collectionId) && can.comment && (
+```
+openDocumentComments action — command palette entry
+```diff
+- can.comment && teamPref
++ can.comment && collections.canComment(activeCollectionId)
+```
+### Step 10 · i18n strings
+```diff
+# shared/i18n/en_US/translation.json
++"Commenting": "Commenting",
++"Enable or disable comments for this collection.": "Enable or disable comments for this collection.",
+```
+
+**Full diff is available in PR [#9104](https://github.com/outline/outline/pull/9104).**
+
+# 6 . Submit the fix
+These updates were submitted under this PR: [#9104 – Enable Commenting configuration per collection](https://github.com/outline/outline/pull/9104)
