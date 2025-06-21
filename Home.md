@@ -4,6 +4,6 @@
 
 The goal of this project is to analyze the Outline repository, identify and fix three issues, and assess its maintainability to evaluate code quality, ease of contribution, and project sustainability.
 
-### Team members
-* [Tesnime Sebei](https://github.com/Tess99854) 
-* [Mahmoud Ali](https://github.com/MahmoudMuhammedAli)
+### Team members And effort
+* [Tesnime Sebei](https://github.com/Tess99854): 50%
+* [Mahmoud Ali](https://github.com/MahmoudMuhammedAli): 50%
